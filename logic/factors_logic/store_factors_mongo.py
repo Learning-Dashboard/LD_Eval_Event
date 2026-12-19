@@ -68,8 +68,6 @@ def store_factor_result(
 
     # Part of the mongo document that does not change
     static = {
-        "name": factor_def["name"],
-        "description": factor_def["description"],
         "project": team_name,
         "factor": factor_name,
         "indicators": factor_def.get("indicators", []),
@@ -83,6 +81,8 @@ def store_factor_result(
 
     # Part of the mongo document that will change each time there is an event
     dynamic = {
+        "name": factor_def["name"],
+        "description": factor_def["description"],
         "evaluationDate": evaluation_date,
         "value": final_value,
         "info": info_field,
