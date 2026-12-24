@@ -72,7 +72,7 @@ python app.py               # development server on :5001
 Send a test envelope:
 
 ```bash
-curl -X POST http://127.0.0.1:5001/api/event      -H 'Content-Type: application/json'      -d '{"event_type":"PullRequestEvent","prj":"TeamA","author_login":"alice"}'
+curl -X POST http://127.0.0.1:5001/api/event      -H 'Content-Type: application/json'      -H "X-LD-API-Key: $LD_API_KEY"      -d '{"event_type":"PullRequestEvent","prj":"TeamA","author_login":"alice"}'
 ```
 
 You should get `{"status":"received"}` and see the background logs.
@@ -98,7 +98,7 @@ docker compose up -d --build ld_eval
 | `MONGO_USER` / `MONGO_PASS` | Credentials (leave blank for local dev) |
 | `MONGO_AUTHSRC` | Auth DB (usually `admin`) |
 | `BASE_GESSI_URL` | REST endpoint of the public dashboard |
-| `LD_API_KEY` | Shared Learning Dashboard API key sent as `X-LD-API-Key` |
+| `LD_API_KEY` | Shared Learning Dashboard API key, sent and required as `X-LD-API-Key` |
 | `QUALITY_MODELS_DIR` | Path to `QUALITY_MODELS` folder |
 | Scheduler: `_Start_scheduler_date`, `_End_scheduler_date`, `_Hour_scheduler` … | Daily refresh window (see `config_files/config_variables.py`) |
 
@@ -107,6 +107,8 @@ All vars can be placed in `.env` and are loaded automatically. Generate `LD_API_
 ---
 
 ## API reference
+
+Every endpoint requires the header `X-LD-API-Key` with the value of `LD_API_KEY`; otherwise it returns `401`.
 
 ### `POST /api/event`
 

@@ -1,10 +1,10 @@
+import hmac
 import json
 import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from flask import Flask, request, jsonify
 import logging
-from datetime import datetime
 
 from logic.metrics_logic.metric_event_mapping import build_metrics_index_per_qm
 from logic.metrics_logic.metric_recalculation import (
@@ -26,7 +26,7 @@ from config.logger_config import setup_logging
 from API_calls.StudentDatafromLDRESTAPI import build_team_students_map
 from config.quality_model_config import load_qualitymodel_map, choose_qualitymodel
 
-from config.settings import QUALITY_MODELS_DIR
+from config.settings import LD_API_KEY, LD_API_KEY_HEADER, QUALITY_MODELS_DIR
 
 from config_files.config_variables import (
     _Start_scheduler_date,
@@ -178,6 +178,16 @@ def start_scheduler():
     schedule.start()
 
 
+@app.before_request
+def require_api_key():
+    """Every endpoint is internal: LD Connect, the Admin Tool and the daily refresh send the key."""
+    provided_key = request.headers.get(LD_API_KEY_HEADER, "")
+    # Compared as bytes: compare_digest does not accept non-ASCII strings
+    if not hmac.compare_digest(provided_key.encode("utf-8"), LD_API_KEY.encode("utf-8")):
+        logger.warning("Request to %s without a valid API key.", request.path)
+        return jsonify({"error": "Missing or invalid Learning Dashboard API key"}), 401
+
+
 @app.route("/api/event", methods=["POST"])
 def handle_event():
     """
@@ -234,36 +244,6 @@ def handle_refresh():
 
     _executor.submit(refresh_and_update_map)
     return jsonify({"status": "refresh started"}), 200
-
-
-@app.route("/api/debug/students-map", methods=["GET"])
-def get_students_map():
-    """
-    Endpoint de debug per veure el mapa d'estudiants actual.
-    Mostra quin worker i thread gestiona la petició.
-    """
-    result = {}
-    for team_id, sources in TEAM_STUDENTS_MAP.items():
-        result[team_id] = {
-            "EXCEL": sources.get("EXCEL", []),
-            "GITHUB": sources.get("GITHUB", []),
-            "TAIGA": sources.get("TAIGA", []),
-            "total_students": len(sources.get("EXCEL", [])),
-        }
-
-    return jsonify(
-        {
-            "TEAM_STUDENTS_MAP": result,
-            "total_teams": len(TEAM_STUDENTS_MAP),
-            "timestamp": datetime.now().isoformat(),
-            # INFORMACIÓ DEL WORKER/THREAD
-            "worker_info": {
-                "process_id": os.getpid(),  # PID del worker
-                "thread_id": threading.current_thread().ident,  # ID del thread
-                "thread_name": threading.current_thread().name,  # Nom del thread
-            },
-        }
-    ), 200
 
 
 ####################################### END NEW CODE ######################################

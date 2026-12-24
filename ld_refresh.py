@@ -5,6 +5,7 @@ import requests
 import time
 from API_calls.StudentDatafromLDRESTAPI import build_team_students_map
 from config.quality_model_config import load_qualitymodel_map, choose_qualitymodel
+from config.settings import LD_API_KEY, LD_API_KEY_HEADER
 from config.load_config_file import get_available_events, get_event_meta
 from database.mongo_client import db
 
@@ -35,7 +36,10 @@ def trigger_team_event(team_id: str, event_type: str) -> None:
     }
     start = time.perf_counter()
     r = requests.post(
-        API_URL, json=payload, timeout=(0.2, 1)
+        API_URL,
+        json=payload,
+        headers={LD_API_KEY_HEADER: LD_API_KEY},
+        timeout=(0.2, 1),
     )  # connect timeout 0.2s, read timeout 1s
 
     logger.info(
