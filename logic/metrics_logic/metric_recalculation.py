@@ -25,6 +25,11 @@ def compute_metric_for_student(
     """
     Compute, evaluate and store an individual metric for a given student.
     """
+    # MongoDB would read it as a field or a variable inside an expression, not as a name
+    if student_name and student_name.startswith("$"):
+        logger.warning("Skipping metric for invalid student name %r", student_name)
+        return
+
     # Derive the .query filename from the .properties path
     basepath = os.path.splitext(metric_def["filePath"])[
         0

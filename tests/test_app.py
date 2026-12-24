@@ -252,6 +252,31 @@ def test_endpoints_reject_requests_without_the_api_key(app_module, monkeypatch, 
     assert submitted == []
 
 
+@pytest.mark.parametrize(
+    "event",
+    [
+        ["push"],
+        {"event_type": "push", "prj": {"$ne": None}},
+        {"event_type": ["push"], "prj": "team-1"},
+        {"event_type": "push", "prj": "team-1", "author_login": {"$gt": ""}},
+        {"event_type": "push", "prj": "team-1", "quality_model": 1},
+    ],
+)
+def test_handle_event_rejects_fields_that_are_not_text(app_module, monkeypatch, event):
+    submitted = []
+
+    class FakeExecutor:
+        def submit(self, *args, **kwargs):
+            submitted.append(args)
+
+    monkeypatch.setattr(app_module, "_executor", FakeExecutor())
+
+    response = app_module.app.test_client().post("/api/event", json=event, headers=API_KEY_HEADERS)
+
+    assert response.status_code == 400
+    assert submitted == []
+
+
 def test_debug_students_map_does_not_exist(app_module):
     response = app_module.app.test_client().get("/api/debug/students-map", headers=API_KEY_HEADERS)
 

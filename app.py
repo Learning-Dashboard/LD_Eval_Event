@@ -197,6 +197,12 @@ def handle_event():
     3) spawns a background thread to do metric recalculation
     """
     event_data = request.get_json(force=True)
+    if not isinstance(event_data, dict) or not all(
+        isinstance(event_data.get(field), (str, type(None)))
+        for field in ("event_type", "prj", "author_login", "quality_model")
+    ):
+        return jsonify({"error": "Invalid event"}), 400
+
     _executor.submit(background_process_event, event_data)
     return jsonify({"status": "received"}), 200
 

@@ -5,18 +5,13 @@ def load_query_template(query_file, param_map=None) -> dict:
     """
     Loads the .query file as a Python object (list/dict).
     It also replaces the placeholders in the template with the values from the param_map.
+    The template is parsed before the values are added, so that a value can never add
+    stages or operators to the query.
     """
     with open(query_file, "r", encoding="utf-8") as f:
-        query_str = f.read()
+        query_ast = json.load(f)
 
-    if param_map:
-        for (
-            placeholder,
-            value,
-        ) in param_map.items():  # If we have a param_map, we replace the placeholders in the template with the values from the param_map, to avoid integer problems
-            query_str = query_str.replace(placeholder, str(value))
-
-    return json.loads(query_str)
+    return replace_placeholders_in_query(query_ast, param_map or {})
 
 
 def replace_placeholders_in_query(query_ast: list, param_map: dict) -> list:
@@ -42,6 +37,10 @@ def replace_placeholders_in_query(query_ast: list, param_map: dict) -> list:
         return [replace_placeholders_in_query(item, param_map) for item in query_ast]
     # If query_ast is a string, we replace the placeholders with the real values from param_map.
     elif isinstance(query_ast, str):
+        # A number that is the whole string stays a number: "{{threshold}}" -> 25
+        if isinstance(param_map.get(query_ast), (int, float)):
+            return param_map[query_ast]
+
         out_str = query_ast
         for placeholder, real_value in param_map.items():
             out_str = out_str.replace(placeholder, str(real_value))
