@@ -4,6 +4,10 @@ from types import ModuleType
 
 import pytest
 
+from config.settings import LD_API_KEY
+
+API_KEY_HEADERS = {"X-LD-API-Key": LD_API_KEY}
+
 
 @pytest.fixture
 def app_module(monkeypatch):
@@ -91,7 +95,9 @@ def test_handle_event_returns_200_and_starts_thread(app_module, monkeypatch):
 
     monkeypatch.setattr(app_module, "_executor", FakeExecutor())
 
-    response = app_module.app.test_client().post("/api/event", json=payload)
+    response = app_module.app.test_client().post(
+        "/api/event", json=payload, headers=API_KEY_HEADERS
+    )
 
     assert response.status_code == 200
     assert response.get_json() == {"status": "received"}
@@ -219,7 +225,7 @@ def test_handle_refresh_rebuilds_students_map_and_runs_refresh(app_module, monke
     )
     monkeypatch.setattr(app_module, "run_daily_refresh", lambda: refresh_calls.append(True))
 
-    response = app_module.app.test_client().post("/api/refresh")
+    response = app_module.app.test_client().post("/api/refresh", headers=API_KEY_HEADERS)
 
     assert response.status_code == 200
     assert response.get_json() == {"status": "refresh started"}
@@ -229,12 +235,49 @@ def test_handle_refresh_rebuilds_students_map_and_runs_refresh(app_module, monke
     assert refresh_calls == [True]
 
 
-def test_get_students_map_returns_debug_payload(app_module):
-    response = app_module.app.test_client().get("/api/debug/students-map")
-    payload = response.get_json()
+@pytest.mark.parametrize("headers", [{}, {"X-LD-API-Key": "wrong"}, {"X-LD-API-Key": "clau-\u00e8"}])
+@pytest.mark.parametrize("path", ["/api/event", "/api/refresh"])
+def test_endpoints_reject_requests_without_the_api_key(app_module, monkeypatch, path, headers):
+    submitted = []
 
-    assert response.status_code == 200
-    assert payload["total_teams"] == 1
-    assert payload["TEAM_STUDENTS_MAP"]["team-1"]["total_students"] == 2
-    assert payload["TEAM_STUDENTS_MAP"]["team-1"]["GITHUB"] == ["alice", "bob"]
-    assert set(payload["worker_info"]) == {"process_id", "thread_id", "thread_name"}
+    class FakeExecutor:
+        def submit(self, *args, **kwargs):
+            submitted.append(args)
+
+    monkeypatch.setattr(app_module, "_executor", FakeExecutor())
+
+    response = app_module.app.test_client().post(path, json={"prj": "team-1"}, headers=headers)
+
+    assert response.status_code == 401
+    assert submitted == []
+
+
+@pytest.mark.parametrize(
+    "event",
+    [
+        ["push"],
+        {"event_type": "push", "prj": {"$ne": None}},
+        {"event_type": ["push"], "prj": "team-1"},
+        {"event_type": "push", "prj": "team-1", "author_login": {"$gt": ""}},
+        {"event_type": "push", "prj": "team-1", "quality_model": 1},
+    ],
+)
+def test_handle_event_rejects_fields_that_are_not_text(app_module, monkeypatch, event):
+    submitted = []
+
+    class FakeExecutor:
+        def submit(self, *args, **kwargs):
+            submitted.append(args)
+
+    monkeypatch.setattr(app_module, "_executor", FakeExecutor())
+
+    response = app_module.app.test_client().post("/api/event", json=event, headers=API_KEY_HEADERS)
+
+    assert response.status_code == 400
+    assert submitted == []
+
+
+def test_debug_students_map_does_not_exist(app_module):
+    response = app_module.app.test_client().get("/api/debug/students-map", headers=API_KEY_HEADERS)
+
+    assert response.status_code == 404

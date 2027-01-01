@@ -65,8 +65,6 @@ def store_metric_result(
         username = re.sub(r"[ \-]", "_", student_name)
 
         static = {
-            "name": f"{student_name} {metric_def['name']}",
-            "description": metric_def["description"],
             "project": team_name,
             "metric": f"{metric_label}_{username}",
             "factors": metric_def.get("factors", []),
@@ -83,6 +81,8 @@ def store_metric_result(
 
         # Part of the mongo document that will change each time there is an event
         dynamic = {
+            "name": f"{student_name} {metric_def['name']}",
+            "description": metric_def["description"],
             "evaluationDate": evaluation_date,
             "value": final_val,
             "info": info,
@@ -95,8 +95,6 @@ def store_metric_result(
     else:
         # Part of the mongo document that does not change
         static = {
-            "name": metric_def["name"],
-            "description": metric_def["description"],
             "project": team_name,
             "metric": metric_label,
             "factors": metric_def.get("factors", []),
@@ -116,6 +114,8 @@ def store_metric_result(
 
         # Part of the mongo document that will change each time there is an event
         dynamic = {
+            "name": metric_def["name"],
+            "description": metric_def["description"],
             "evaluationDate": evaluation_date,
             "value": final_val,
             "info": info,

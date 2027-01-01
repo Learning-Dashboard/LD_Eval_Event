@@ -51,9 +51,10 @@ def test_team_is_active_checks_metrics_collection(monkeypatch):
 def test_trigger_team_event_posts_expected_payload(monkeypatch):
     captured = {}
 
-    def fake_post(url, json, timeout):
+    def fake_post(url, json, headers, timeout):
         captured["url"] = url
         captured["json"] = json
+        captured["headers"] = headers
         captured["timeout"] = timeout
         return SimpleNamespace(status_code=202)
 
@@ -72,6 +73,7 @@ def test_trigger_team_event_posts_expected_payload(monkeypatch):
             "author_login": "system",
             "quality_model": "amep",
         },
+        "headers": {"X-LD-API-Key": ld_refresh.LD_API_KEY},
         "timeout": (0.2, 1),
     }
 
